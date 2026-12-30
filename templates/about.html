@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>About — EmotionSense AI Architecture &amp; Model Performance</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  <nav class="navbar">
+    <div class="container navbar-inner">
+      <a href="/" class="brand">
+        <span class="brand-icon">🎭</span>
+        <span>EmotionSense AI</span>
+      </a>
+      <div class="nav-links">
+        <a href="/" class="nav-link {% if active_page == 'home' %}active{% endif %}">Home</a>
+        <a href="/about" class="nav-link {% if active_page == 'about' %}active{% endif %}">About</a>
+        <a href="/api/health" class="nav-link" target="_blank" rel="noopener">API Status</a>
+        <button type="button" id="themeToggle" class="theme-toggle" aria-label="Toggle dark mode">
+          <span id="themeIcon">🌙</span>
+          <span id="themeText">Dark</span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    <section class="hero">
+      <div class="hero-badge">
+        <span class="pulse-dot"></span>
+        <span>System Architecture &amp; Benchmarks</span>
+      </div>
+      <h1 class="hero-title">Inside EmotionSense AI</h1>
+      <p class="hero-subtitle">
+        Modular NLP engineering combining negation-preserving text normalization, TF-IDF n-grams, and serialized scikit-learn inference.
+      </p>
+    </section>
+
+    <!-- Summary KPI Cards -->
+    {% if metrics and metrics.dataset %}
+    <section class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-value">{{ "{:,}".format(metrics.dataset.total_samples) }}</div>
+        <div class="stat-label">Labeled Training Corpus Samples</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">{{ metrics.benchmarks[0].accuracy }}%</div>
+        <div class="stat-label">Best Validation Accuracy ({{ metrics.best_model }})</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">{{ "{:,}".format(metrics.dataset.vocabulary_size) }}</div>
+        <div class="stat-label">TF-IDF Unigram + Bigram Features</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">{{ metrics.dataset.num_classes }}</div>
+        <div class="stat-label">Supported Emotion Classes</div>
+      </div>
+    </section>
+    {% endif %}
+
+    <!-- Inference Pipeline -->
+    <section class="glass-card" style="margin-bottom: 1.75rem;">
+      <div class="panel-header">
+        <h2 class="panel-title">⚙️ Real-Time Inference Pipeline</h2>
+      </div>
+      <div class="pipeline-steps">
+        <div class="pipeline-step">
+          <div class="pipeline-step-num">1</div>
+          <strong>Validation</strong>
+          <p class="emotion-card-desc">Checks length, non-empty content &amp; alphabetic tokens.</p>
+        </div>
+        <div class="pipeline-step">
+          <div class="pipeline-step-num">2</div>
+          <strong>Preprocessing</strong>
+          <p class="emotion-card-desc">Contraction expansion &amp; negation-aware stopword filtering.</p>
+        </div>
+        <div class="pipeline-step">
+          <div class="pipeline-step-num">3</div>
+          <strong>TF-IDF</strong>
+          <p class="emotion-card-desc">Transforms text into sparse (1,2)-gram weighted vectors.</p>
+        </div>
+        <div class="pipeline-step">
+          <div class="pipeline-step-num">4</div>
+          <strong>Classifier</strong>
+          <p class="emotion-card-desc">Serialized model computes class probabilities without retraining.</p>
+        </div>
+        <div class="pipeline-step">
+          <div class="pipeline-step-num">5</div>
+          <strong>Label Decode</strong>
+          <p class="emotion-card-desc">Maps top index back to emotion, emoji &amp; confidence tier.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Model Benchmarks Table -->
+    {% if metrics and metrics.benchmarks %}
+    <section class="glass-card" style="margin-bottom: 1.75rem;">
+      <div class="panel-header">
+        <h2 class="panel-title">📈 Classifier Benchmark Results (Stratified 80/20 Split)</h2>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Model</th>
+              <th>Accuracy</th>
+              <th>Weighted Precision</th>
+              <th>Weighted Recall</th>
+              <th>Weighted F1</th>
+              <th>Macro F1</th>
+              <th>Fit Time</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in metrics.benchmarks %}
+            <tr>
+              <td>
+                <strong>{{ row.model }}</strong>
+                {% if row.model == metrics.best_model %}
+                  <span style="color: var(--success); font-size: 0.78rem; margin-left: 0.35rem;">★ Active</span>
+                {% endif %}
+              </td>
+              <td>{{ row.accuracy }}%</td>
+              <td>{{ row.precision_weighted }}%</td>
+              <td>{{ row.recall_weighted }}%</td>
+              <td>{{ row.f1_weighted }}%</td>
+              <td>{{ row.f1_macro }}%</td>
+              <td>{{ row.train_time_sec }}s</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    {% endif %}
+
+    <!-- REST API Reference -->
+    <section class="glass-card">
+      <div class="panel-header">
+        <h2 class="panel-title">🔌 REST API Endpoints</h2>
+        <a href="/" class="btn btn-primary btn-sm" style="flex: 0 0 auto;">Try Live Demo</a>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Method</th>
+              <th>Endpoint</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>GET</code></td>
+              <td><code>/</code></td>
+              <td>Interactive EmotionSense AI web interface.</td>
+            </tr>
+            <tr>
+              <td><code>POST</code></td>
+              <td><code>/predict</code></td>
+              <td>Predicts emotion from form submission or AJAX JSON payload.</td>
+            </tr>
+            <tr>
+              <td><code>POST</code></td>
+              <td><code>/api/predict</code></td>
+              <td>Pure JSON REST API returning emotion, confidence, and probability distribution.</td>
+            </tr>
+            <tr>
+              <td><code>GET</code></td>
+              <td><code>/about</code></td>
+              <td>Displays pipeline architecture, benchmarks, and API documentation.</td>
+            </tr>
+            <tr>
+              <td><code>GET</code></td>
+              <td><code>/api/health</code></td>
+              <td>Service readiness check confirming serialized model artifacts are loaded.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>© 2026 <strong>EmotionSense AI</strong> · Built with Flask, TF-IDF &amp; Scikit-Learn</span>
+      <div class="footer-links">
+        <a href="/">Predictor</a>
+        <a href="/about">Architecture &amp; Metrics</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EmotionSense AI — Real-Time Emotion Prediction using NLP</title>
+  <meta name="description" content="Production-ready NLP web application predicting human emotions in real time using TF-IDF and scikit-learn." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  <!-- Navigation Bar -->
+  <nav class="navbar">
+    <div class="container navbar-inner">
+      <a href="/" class="brand">
+        <span class="brand-icon">🎭</span>
+        <span>EmotionSense AI</span>
+      </a>
+      <div class="nav-links">
+        <a href="/" class="nav-link {% if active_page == 'home' %}active{% endif %}">Home</a>
+        <a href="/about" class="nav-link {% if active_page == 'about' %}active{% endif %}">About</a>
+        <a href="/api/health" class="nav-link" target="_blank" rel="noopener">API Status</a>
+        <button type="button" id="themeToggle" class="theme-toggle" aria-label="Toggle dark mode">
+          <span id="themeIcon">🌙</span>
+          <span id="themeText">Dark</span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    <!-- Hero Header -->
+    <section class="hero">
+      <div class="hero-badge">
+        <span class="pulse-dot"></span>
+        <span>NLP Inference Engine Ready</span>
+      </div>
+      <h1 class="hero-title">EmotionSense AI</h1>
+      <p class="hero-subtitle">Real-Time Emotion Prediction using NLP</p>
+      <div class="typing-banner">
+        <span id="typingText"></span><span class="typing-cursor"></span>
+      </div>
+    </section>
+
+    <!-- Interactive Prediction Workspace -->
+    <section class="analyzer-grid">
+      <!-- Left: Text Input Card -->
+      <div class="glass-card">
+        <div class="panel-header">
+          <h2 class="panel-title">✍️ Enter Text to Analyze</h2>
+          <span class="shortcut-hint">Press Enter to Predict</span>
+        </div>
+
+        <form id="emotionForm" action="/predict" method="POST" novalidate>
+          <textarea
+            id="textInput"
+            name="text"
+            class="emotion-textarea"
+            maxlength="{{ max_length }}"
+            data-min-length="{{ min_length }}"
+            placeholder="Share a thought, review, tweet, or journal sentence... (e.g., 'I am so excited about launching my first AI project today!')"
+          >{{ input_text or '' }}</textarea>
+
+          <div class="input-meta">
+            <span id="wordCounter">0 words</span>
+            <span id="charCounter" class="char-counter">0 / {{ max_length }} chars</span>
+          </div>
+
+          <div id="errorBanner" class="alert-box {% if not error_message %}hidden{% endif %}" role="alert">
+            <span>⚠️</span>
+            <span id="errorText">{{ error_message or '' }}</span>
+          </div>
+
+          <div class="action-row">
+            <button type="submit" id="predictBtn" class="btn btn-primary">
+              <span>⚡</span>
+              <span>Predict Emotion</span>
+            </button>
+            <button type="button" id="resetBtn" class="btn btn-secondary">
+              <span>🧹</span>
+              <span>Clear / Reset</span>
+            </button>
+          </div>
+        </form>
+
+        <div class="samples-wrap">
+          <div class="samples-label">Quick Test Prompts</div>
+          <div class="sample-chips">
+            {% for key, meta in emotions.items() %}
+              <button type="button" class="sample-chip" data-sample-emotion="{{ key }}">
+                {{ meta.emoji }} {{ meta.label }}
+              </button>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Prediction Output Card -->
+      <div class="glass-card" id="predictionCard">
+        <div class="panel-header">
+          <h2 class="panel-title">📊 Emotion Prediction</h2>
+          <button type="button" id="copyResultBtn" class="btn btn-secondary btn-sm">
+            📋 Copy Result
+          </button>
+        </div>
+
+        <!-- Default Empty State -->
+        <div id="emptyState" class="prediction-empty {% if prediction %}hidden{% endif %}">
+          <div class="prediction-empty-icon">🧠</div>
+          <h3>Awaiting Your Text</h3>
+          <p>Enter a sentence or choose a quick test prompt to inspect detected emotion, confidence score, and full class probabilities.</p>
+        </div>
+
+        <!-- Loading Spinner State -->
+        <div id="loadingState" class="loading-state hidden">
+          <div class="spinner"></div>
+          <p>Running TF-IDF vectorization &amp; emotion classification...</p>
+        </div>
+
+        <!-- Active Prediction State -->
+        <div id="resultState" class="prediction-result {% if not prediction %}hidden{% endif %}">
+          <div class="prediction-hero">
+            <div class="emotion-emoji-badge" id="resultEmoji">
+              {{ prediction.emoji if prediction else '😊' }}
+            </div>
+            <div>
+              <div class="detected-label">Detected Emotion</div>
+              <div class="detected-emotion" id="resultEmotion" {% if prediction %}style="color: {{ prediction.color }}"{% endif %}>
+                {{ prediction.label if prediction else '' }}
+              </div>
+              <div class="detected-desc" id="resultDesc">
+                {{ prediction.description if prediction else '' }}
+              </div>
+            </div>
+          </div>
+
+          <div class="confidence-box">
+            <div class="confidence-header">
+              <span>Confidence Score</span>
+              <span class="confidence-pct" id="resultConfidencePct">
+                {{ '%.1f%%'|format(prediction.confidence) if prediction else '0%' }}
+              </span>
+            </div>
+            <div class="progress-track">
+              <div
+                class="progress-fill"
+                id="resultProgressFill"
+                {% if prediction %}style="width: {{ prediction.confidence }}%; background-color: {{ prediction.confidence_color }};"{% endif %}
+              ></div>
+            </div>
+            <div class="confidence-meta-row">
+              <span id="resultConfidenceTier">
+                {{ prediction.confidence_label if prediction else '' }}
+              </span>
+              <span id="resultLatency">
+                {{ '%s ms'|format(prediction.inference_time_ms) if prediction else '' }}
+              </span>
+            </div>
+          </div>
+
+          <div>
+            <div class="samples-label">Class Probability Distribution</div>
+            <div class="prob-list" id="probBreakdown">
+              {% if prediction %}
+                {% for item in prediction.probabilities %}
+                  <div class="prob-row">
+                    <span class="prob-name">{{ item.emoji }} {{ item.label }}</span>
+                    <div class="prob-bar-track">
+                      <div class="prob-bar-fill" style="width: {{ item.probability }}%; background-color: {{ item.color }};"></div>
+                    </div>
+                    <span class="prob-val">{{ '%.1f%%'|format(item.probability) }}</span>
+                  </div>
+                {% endfor %}
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Supported Emotions Cards -->
+    <section class="section">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Supported Emotion Categories</h2>
+          <p class="section-subtitle">Click any emotion card to run a live example prediction.</p>
+        </div>
+      </div>
+
+      <div class="emotions-grid">
+        {% for key, meta in emotions.items() %}
+          <div
+            class="emotion-card"
+            style="--card-accent: {{ meta.color }};"
+            data-sample-emotion="{{ key }}"
+          >
+            <div class="emotion-card-emoji">{{ meta.emoji }}</div>
+            <div class="emotion-card-name" style="color: {{ meta.color }};">{{ meta.label }}</div>
+            <p class="emotion-card-desc">{{ meta.description }}</p>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <!-- Current Session Prediction History -->
+    <section class="section">
+      <div class="glass-card">
+        <div class="panel-header">
+          <h2 class="panel-title">🕒 Session Prediction History</h2>
+          <button type="button" id="clearHistoryBtn" class="btn btn-secondary btn-sm">
+            Clear History
+          </button>
+        </div>
+        <div id="historyList" class="history-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>© 2026 <strong>EmotionSense AI</strong> · Built with Flask, TF-IDF &amp; Scikit-Learn</span>
+      <div class="footer-links">
+        <a href="/">Predictor</a>
+        <a href="/about">Architecture &amp; Metrics</a>
+        <a href="/api/health" target="_blank" rel="noopener">Health API</a>
+      </div>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
